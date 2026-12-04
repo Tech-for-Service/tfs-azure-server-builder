@@ -625,8 +625,9 @@ check_users() {
         local auth_keys="$user_home/.ssh/authorized_keys"
         if [[ -f "$auth_keys" ]]; then
             local key_count
-            key_count=$(grep -c "^ssh-" "$auth_keys" 2>/dev/null || echo "0")
-            check_info "  $username: $key_count key(s)"
+            # grep -c prints 0 itself when nothing matches (and exits 1)
+            key_count=$(grep -c "^ssh-" "$auth_keys" 2>/dev/null) || true
+            check_info "  $username: ${key_count:-0} key(s)"
         fi
     done
 
@@ -639,8 +640,17 @@ check_users() {
 
     for user in "${managed_users[@]}"; do
         if id "$user" &>/dev/null; then
-            local last_login
-            last_login=$(lastlog -u "$user" 2>/dev/null | tail -1)
+            # lastlog is gone from newer Ubuntu releases (lastlog2 replaces it); a missing
+            # command must not abort the run under set -e / pipefail
+            local last_login="" lastlog_cmd=""
+            if command -v lastlog &>/dev/null; then
+                lastlog_cmd=lastlog
+            elif command -v lastlog2 &>/dev/null; then
+                lastlog_cmd=lastlog2
+            fi
+            if [[ -n "$lastlog_cmd" ]]; then
+                last_login=$("$lastlog_cmd" -u "$user" 2>/dev/null | tail -1) || true
+            fi
 
             set +e
             echo "$last_login" | grep -q "Never logged in" 2>/dev/null
@@ -651,7 +661,7 @@ check_users() {
                 check_info "  $user: Never logged in"
             else
                 local login_info
-                login_info=$(last -1 "$user" 2>/dev/null | head -1)
+                login_info=$(last -1 "$user" 2>/dev/null | head -1) || true
 
                 if [[ -n "$login_info" && ! "$login_info" =~ ^$ && ! "$login_info" =~ "wtmp begins" ]]; then
                     check_info "  $user: $login_info"

@@ -26,7 +26,7 @@ VERSION = "1.3.0"
 # Checksums are over LF line endings (what GitHub serves), not the Windows checkout.
 SCRIPT_CHECKSUMS = {
     'setup.sh': '2f55847152f0ea1e0b5a3561bd471c36887b24ec01468da985c7c2178b078ad7',
-    'verify.sh': 'eb3ff260e9a8fb857ed8b758784ebc709541bf4adb27e6c8a7fb2b68c24245c0'
+    'verify.sh': 'a569ac02192c4006a89d50cc992b80a4148f1a8d26812fb4d3f7e165b16ede87'
 }
 
 

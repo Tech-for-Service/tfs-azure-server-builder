@@ -8,13 +8,15 @@ import yaml
 from typing import Any, Dict, List
 
 from .constants import (ARM_SKUS_FILE, CLOUDFLARE_IPV4_RANGES, CLOUDFLARE_IPV6_RANGES, CONFIG_FILE, CONFIG_FILE_OLD, Colors,
-                        DEFAULT_FORGE_IPS, REGIONS_FILE, VERSION)
+                        DEFAULT_FORGE_IPS, DEFAULT_LOCAL_PACKAGES_ALLOWED, REGIONS_FILE, VERSION)
 from .ui import print_error, print_info, print_success, print_warning, prompt_yes_no
 from .utils import compare_semver, parse_semver, validate_safe_identifier
 
 
 REBOOT_POLICIES = ('flag', 'auto')
 _CRON_FIELD = r'[0-9*,/-]+'
+# Debian package names, plus * as a wildcard (verify.sh matches with bash globs)
+_LOCAL_PKG_RE = re.compile(r'^[a-z0-9*][a-z0-9+.*-]*$')
 _WEBHOOK_RE = re.compile(r'^https://[^\s\'"`$\\]+$')
 
 
@@ -41,6 +43,7 @@ def apply_config_defaults(config: Dict[str, Any]) -> bool:
 
     reports = config.setdefault('reports', {})
     reports.setdefault('compliance_keep', 90)
+    reports.setdefault('local_packages_allowed', list(DEFAULT_LOCAL_PACKAGES_ALLOWED))
 
     nsg = config.setdefault('nsg', {})
     nsg.setdefault('ssh_personal_fallback_ip', '')
@@ -85,6 +88,14 @@ def apply_config_defaults(config: Dict[str, Any]) -> bool:
     keep = reports['compliance_keep']
     if isinstance(keep, bool) or not isinstance(keep, int) or keep < 1:
         print_error("Config: reports.compliance_keep must be a positive integer")
+        ok = False
+
+    allowed = reports['local_packages_allowed']
+    if allowed is None:
+        allowed = reports['local_packages_allowed'] = []
+    if not isinstance(allowed, list) or not all(isinstance(p, str) and _LOCAL_PKG_RE.match(p) for p in allowed):
+        print_error("Config: reports.local_packages_allowed must be a list of package names "
+                    "(lowercase letters, digits, + . - and * as a wildcard)")
         ok = False
 
     url = notifications['webhook_url'] or ''

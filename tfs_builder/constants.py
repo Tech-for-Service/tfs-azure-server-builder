@@ -26,7 +26,7 @@ VERSION = "1.3.0"
 # Checksums are over LF line endings (what GitHub serves), not the Windows checkout.
 SCRIPT_CHECKSUMS = {
     'setup.sh': '2f55847152f0ea1e0b5a3561bd471c36887b24ec01468da985c7c2178b078ad7',
-    'verify.sh': 'a569ac02192c4006a89d50cc992b80a4148f1a8d26812fb4d3f7e165b16ede87'
+    'verify.sh': '44923fe46b93da7334e606b641c05e90bdded9a7b5b83deec681cde5a77c4197'
 }
 
 
@@ -37,6 +37,10 @@ SCRIPT_CHECKSUMS = {
 # Laravel Forge source IPs. Confirmed against
 # https://laravel.com/forge/docs/introduction ("Laravel Forge IP addresses")
 # on 2026-11-22. Forge emails account owners before these change.
+# Packages verify.sh accepts without an apt source: repo signing keys installed from
+# a downloaded .deb (debsuryorg = packages.sury.org, Forge's PHP repo). INFO, not WARN.
+DEFAULT_LOCAL_PACKAGES_ALLOWED = ("debsuryorg-archive-keyring",)
+
 DEFAULT_FORGE_IPS = (
     "45.55.124.124",
     "159.203.150.216",

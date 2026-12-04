@@ -28,7 +28,8 @@ from .ui import print_error, print_header, print_info, print_success, print_warn
 # Settings that are safe to add to older servers. FORGE/FAIL2BAN keys are left
 # alone: every server built so far already has them.
 _BACKFILL_PREFIXES = ('TFS_AUTO_UPGRADE', 'TFS_UPGRADE_SCHEDULE', 'TFS_REBOOT_', 'ENABLE_REDIS_HARDENING',
-                      'REDIS_', 'TFS_ALERT_WEBHOOK_URL', 'TFS_COMPLIANCE_KEEP')
+                      'REDIS_', 'TFS_ALERT_WEBHOOK_URL', 'TFS_COMPLIANCE_KEEP',
+                      'TFS_LOCAL_PKG_ALLOW')
 
 
 def build_update_script(config: Dict[str, Any], environment: Dict[str, Any], role_code: str,

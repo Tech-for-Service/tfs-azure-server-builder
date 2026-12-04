@@ -294,6 +294,11 @@ reports:
   # (90 = about 21 months of weekly runs). Reports older than 5 years are also
   # removed by the storage lifecycle policy, e.g. those of deleted servers.
   compliance_keep: 90
+  # Installed packages with no apt source are a WARN (they never get updates),
+  # except these, which are reported as INFO. Meant for repo signing-key packages
+  # installed from a downloaded .deb. * is a wildcard. [] = warn about all.
+  local_packages_allowed:
+    - debsuryorg-archive-keyring   # PHP repo key Forge installs (packages.sury.org)
 
 # Azure resource tags
 tags:

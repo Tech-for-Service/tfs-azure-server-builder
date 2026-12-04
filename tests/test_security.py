@@ -84,4 +84,5 @@ def test_config_env_contents(config):
     assert 'TFS_SERVER_NAME="vm-trs-prd-001"' in text
     assert 'TFS_COMPLIANCE_PATH="tfs-compliance-reports/vm-trs-prd-001"' in text
     assert 'TFS_COMPLIANCE_KEEP="90"' in text
+    assert 'TFS_LOCAL_PKG_ALLOW="debsuryorg-archive-keyring"' in text
     assert 'REDIS_BIND_PRIVATE_IP="false"' in text

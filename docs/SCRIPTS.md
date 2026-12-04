@@ -199,7 +199,7 @@ Retention: 90 days of logs.
 | Kernel | All sysctl parameters applied (IPv6 ones WARN instead of FAIL on servers hardened before they were added) |
 | Auditd | Service running, rule count |
 | Services | Nginx, PHP-FPM, MySQL or MariaDB, PostgreSQL clusters, Redis, Supervisor |
-| Patch status | Updates waiting (and how many are security), held packages, last weekly upgrade result/age, unattended-upgrades on, reboot pending (and for how long), repo files disabled / commented out / pointing at another Ubuntu release, installed packages with no update source |
+| Patch status | Updates waiting (and how many are security), held packages, last weekly upgrade result/age, unattended-upgrades on, reboot pending (and for how long), repo files disabled / commented out / pointing at another Ubuntu release, installed packages with no update source (WARN, except those in `TFS_LOCAL_PKG_ALLOW`, which are INFO) |
 | Versions & Redis | nginx, PHP CLI/FPM, Redis, Node, MySQL/MariaDB, PostgreSQL versions; Redis listening addresses and whether a password is required |
 
 ### Report Retention
@@ -335,6 +335,10 @@ TFS_ALERT_WEBHOOK_URL=""
 
 # Uploaded compliance reports kept per server (settings.yaml reports.compliance_keep)
 TFS_COMPLIANCE_KEEP="90"
+
+# Packages with no apt source reported as INFO instead of WARN; * is a wildcard
+# (settings.yaml reports.local_packages_allowed)
+TFS_LOCAL_PKG_ALLOW="debsuryorg-archive-keyring"
 ```
 
 Scripts source this file: `source /etc/tfs/hardening/config.env`. It is root-only (600)

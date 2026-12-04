@@ -40,6 +40,7 @@ def test_defaults_fill_missing_sections():
     config = {"environments": []}
     assert apply_config_defaults(config)
     assert config["reports"]["compliance_keep"] == 90
+    assert config["reports"]["local_packages_allowed"] == ["debsuryorg-archive-keyring"]
     assert config["patching"]["reboot_policy"] == "flag"
     assert config["defaults"]["vnet_address_space_ipv6"] == "auto"
     assert config["nsg"]["forge_ips"] and config["nsg"]["cloudflare_ips_v6"]
@@ -56,6 +57,10 @@ def test_defaults_keep_existing_values(config):
     (("reports", "compliance_keep"), -5),
     (("reports", "compliance_keep"), "90"),
     (("reports", "compliance_keep"), True),
+    (("reports", "local_packages_allowed"), "debsuryorg-archive-keyring"),
+    (("reports", "local_packages_allowed"), ["Bad Name"]),
+    (("reports", "local_packages_allowed"), ["pkg;rm -rf /"]),
+    (("reports", "local_packages_allowed"), ['pkg"']),
     (("patching", "reboot_policy"), "sometimes"),
     (("patching", "upgrade_schedule"), "every sunday"),
     (("patching", "reboot_max_days"), 0),

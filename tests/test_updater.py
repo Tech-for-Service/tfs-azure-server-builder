@@ -27,6 +27,7 @@ def test_update_script_backfills_new_settings(config):
     config["reports"]["compliance_keep"] = 52
     script = updater.build_update_script(config, config["environments"][0], "", run_verify=False)
     assert "add_default TFS_COMPLIANCE_KEEP 52" in script
+    assert "add_default TFS_LOCAL_PKG_ALLOW debsuryorg-archive-keyring" in script
     assert "add_default TFS_REBOOT_POLICY" in script
     # Forge settings are never rewritten on existing servers
     assert "add_default FORGE_IPS" not in script

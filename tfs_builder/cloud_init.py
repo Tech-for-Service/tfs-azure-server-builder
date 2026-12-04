@@ -46,6 +46,7 @@ def managed_settings(config: Dict[str, Any], environment: Dict[str, Any], role_c
         ('TFS_ALERT_WEBHOOK_URL', config['notifications']['webhook_url'] or ''),
         # Reports
         ('TFS_COMPLIANCE_KEEP', str(config['reports']['compliance_keep'])),
+        ('TFS_LOCAL_PKG_ALLOW', ' '.join(config['reports']['local_packages_allowed'])),
     ]
 
 

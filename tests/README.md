@@ -19,6 +19,7 @@ the request they would send.
 | `test_network.py` | NSG rule expansion (incl. Cloudflare IPv4 + IPv6 twins), IPv6 address space, dual-stack VNet / public IPs / NIC requests, tenant-scoped DNS label |
 | `test_azure_lookups.py` | Server scan for instance numbers, one reports storage account per subscription (oldest wins) |
 | `test_updater.py` | `--update-scripts` helpers: role/env from old and new names, config.env backfill, verify step |
+| `test_verify_local_pkgs.py` | `verify.sh`'s `filter_local_pkgs()` (the `TFS_LOCAL_PKG_ALLOW` allowlist, wildcards) in bash |
 | `test_verify_prune.py` | `verify.sh`'s `prune_remote_reports()` in bash with a stubbed `az` (skipped if bash isn't available) |
 
 When you change behaviour, add or update the test next to it. After editing

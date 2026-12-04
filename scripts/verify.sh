@@ -198,6 +198,10 @@ load_config() {
 
     # Uploaded compliance reports kept per server (older ones are deleted after each upload)
     TFS_COMPLIANCE_KEEP="${TFS_COMPLIANCE_KEEP:-90}"
+
+    # Packages with no apt source that are INFO instead of WARN (space-separated, * wildcard).
+    # Unset = default list; set to "" in config.env to warn about every package.
+    TFS_LOCAL_PKG_ALLOW="${TFS_LOCAL_PKG_ALLOW-debsuryorg-archive-keyring}"
 }
 
 # =============================================================================
@@ -919,6 +923,24 @@ check_apt_sources() {
     fi
 }
 
+# filter_local_pkgs allowed|other PKG... : print the packages that do / don't match
+# a pattern in TFS_LOCAL_PKG_ALLOW (bash globs, so * is a wildcard)
+filter_local_pkgs() {
+    local want="$1" pkg pattern match out=() patterns=()
+    shift
+    # read -a splits on spaces without expanding * against files in the cwd
+    read -ra patterns <<< "$TFS_LOCAL_PKG_ALLOW"
+    for pkg in "$@"; do
+        match=other
+        for pattern in "${patterns[@]}"; do
+            # shellcheck disable=SC2053  # unquoted on purpose: glob match
+            if [[ "$pkg" == $pattern ]]; then match=allowed; break; fi
+        done
+        [[ "$match" == "$want" ]] && out+=("$pkg")
+    done
+    echo "${out[*]}"
+}
+
 check_patching() {
     section_header "SECTION 10: PATCH STATUS"
 
@@ -1013,10 +1035,17 @@ check_patching() {
 
     # Installed packages that no configured repo provides (never get updates)
     log ""
-    local local_pkgs kernels others
+    local local_pkgs kernels others allowed
     local_pkgs=$(apt list --installed 2>/dev/null | grep -F '[installed,local]' | cut -d/ -f1 || true)
     kernels=$(grep -E '^linux-(image|modules|headers|objects|signatures)' <<< "$local_pkgs" | xargs || true)
     others=$(grep -vE '^linux-(image|modules|headers|objects|signatures)' <<< "$local_pkgs" | sed '/^$/d' | xargs || true)
+    local pkg_list=()
+    read -ra pkg_list <<< "$others"
+    allowed=$(filter_local_pkgs allowed "${pkg_list[@]}")
+    others=$(filter_local_pkgs other "${pkg_list[@]}")
+    if [[ -n "$allowed" ]]; then
+        check_info "Allowed packages with no update source (TFS_LOCAL_PKG_ALLOW): $allowed"
+    fi
     if [[ -n "$others" ]]; then
         check_warn "Installed packages with no update source ($(wc -w <<< "$others")): $(cut -c1-400 <<< "$others")"
     else

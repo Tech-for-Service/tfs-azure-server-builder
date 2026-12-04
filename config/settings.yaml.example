@@ -1,0 +1,303 @@
+# TFS Azure Server Builder Configuration
+# Schema version tracks config format compatibility (Semantic Versioning)
+schema_version: "1.3.0"
+
+# Environment definitions (dev, staging, production)
+# Optional per environment: reboot_policy (flag | auto) overrides patching.reboot_policy
+environments:
+  - code: dev
+    name: Development
+    disk_redundancy: StandardSSD_LRS
+    default_size: Standard_B2als_v2
+  - code: stg
+    name: Staging
+    disk_redundancy: StandardSSD_LRS
+    default_size: Standard_B2als_v2
+  - code: prd
+    name: Production
+    disk_redundancy: StandardSSD_ZRS
+    default_size: Standard_B2s_v2
+    default: true
+    # reboot_policy: flag     # e.g. keep prod reboots manual, set dev/stg to auto
+
+# Azure regions
+# Regions have been moved to: data/regions.json
+# The builder will automatically load regions from that file if it exists
+# This section is kept as a fallback if the data file is missing
+# Default region is "southcentralus" (matching data/regions.json metadata)
+regions:
+  - enabled: true
+    country: US
+    name: southcentralus
+    display_name: South Central US
+    location: Texas
+    tfs_code: scu1
+
+# Workloads: the organization or application each server belongs to.
+# Servers are named vm-{workload}-{env}-{nnn} (Azure CAF), e.g. vm-corp-prd-001.
+# Codes: 2-10 characters, lowercase letters and digits, starting with a letter.
+# (Key kept as 'scopes' for compatibility; VMs carry it in the Scope tag.)
+scopes:
+  - code: corp
+    name: Corporate
+    description: Corporate infrastructure
+    default: true
+  - code: lab
+    name: Lab
+    description: Development and testing
+  - code: client
+    name: Client Projects
+    description: Client-specific resources
+
+# Allow adding a new workload during a build (saved to this file)
+allow_custom_scope: true
+
+# Available VM sizes
+# VM sizes have been moved to: data/armSkus.json
+# The builder will automatically load vm_sizes from that file if it exists
+# This section is kept as a fallback if the data file is missing
+vm_sizes:
+  - code: Standard_B2als_v2
+    vcpu: 2
+    ram_gb: 4
+    cost_month_usd: 35.00
+    description: ~$35/mo - AMD, 2 vCPU, 4 GB RAM (Burstable with local disk)
+
+# Disk size options (GB)
+# These are the quick-select options shown by default
+# Users can also select "Other" to configure custom disk settings:
+#   - Tier: Standard SSD or Premium SSD
+#   - Redundancy: LRS (Locally Redundant) or ZRS (Zone Redundant)
+#   - Size: Valid Azure sizes from 64GB to 2TB (64, 128, 256, 512, 1024, 2048)
+disk_sizes:
+  - gb: 64
+    default: true
+  - gb: 128
+  - gb: 256
+  - gb: 512
+
+# OS image definitions
+os_images:
+  - name: Ubuntu 24.04 LTS
+    publisher: canonical
+    offer: ubuntu-24_04-lts
+    sku: server
+    version: latest
+    default: true
+  # Offer follows Canonical's naming (marketplace product canonical.ubuntu-26_04-lts).
+  # Confirm the sku before first use:
+  #   az vm image list-skus -l <region> -p canonical -f ubuntu-26_04-lts -o table
+  - name: Ubuntu 26.04 LTS
+    publisher: canonical
+    offer: ubuntu-26_04-lts
+    sku: server
+    version: latest
+
+# Network Security Group configuration
+nsg:
+  # Optional default offered when public IP detection fails (e.g. your office/VPN IP).
+  # Leave empty to always type the IP yourself.
+  ssh_personal_fallback_ip: ""
+
+  # Laravel Forge IP addresses (allow SSH from these; also written to the VM's
+  # fail2ban allowlist). Confirmed 2026-11-22 against
+  # https://laravel.com/forge/docs/introduction - Forge emails before they change.
+  forge_ips:
+    - "45.55.124.124"
+    - "159.203.150.216"
+    - "159.203.150.232"
+    - "165.227.248.218"
+
+  # Cloudflare mode: when chosen during a build, the HTTP/HTTPS rules below
+  # (source "*") are limited to these ranges. Only for servers whose sites are all
+  # proxied by Cloudflare. VMs are dual-stack, so each web rule gets an IPv4 rule
+  # and an "-IPv6" twin. Sources: https://www.cloudflare.com/ips-v4 and /ips-v6
+  # (re-checked 2026-11-25). Omit either list to use the builder's built-in one.
+  cloudflare_mode_default: false
+  cloudflare_ips:
+    - "173.245.48.0/20"
+    - "103.21.244.0/22"
+    - "103.22.200.0/22"
+    - "103.31.4.0/22"
+    - "141.101.64.0/18"
+    - "108.162.192.0/18"
+    - "190.93.240.0/20"
+    - "188.114.96.0/20"
+    - "197.234.240.0/22"
+    - "198.41.128.0/17"
+    - "162.158.0.0/15"
+    - "104.16.0.0/13"
+    - "104.24.0.0/14"
+    - "172.64.0.0/13"
+    - "131.0.72.0/22"
+  cloudflare_ips_v6:
+    - "2400:cb00::/32"
+    - "2606:4700::/32"
+    - "2803:f800::/32"
+    - "2405:b500::/32"
+    - "2405:8100::/32"
+    - "2a06:98c0::/29"
+    - "2c0f:f248::/32"
+
+  # Services to detect user's public IP
+  ip_detection_services:
+    - "https://api.ipify.org"
+    - "https://ifconfig.me/ip"
+    - "https://icanhazip.com"
+
+  # NSG security rules
+  rules:
+    - name: HTTP
+      priority: 310
+      port: "80"
+      protocol: Tcp
+      source: "*"
+      destination: "*"
+      access: Allow
+      direction: Inbound
+
+    - name: HTTPS
+      priority: 320
+      port: "443"
+      protocol: Tcp
+      source: "*"
+      destination: "*"
+      access: Allow
+      direction: Inbound
+
+    - name: SSH-Personal
+      priority: 330
+      port: "22"
+      protocol: Tcp
+      source: "{user_ip}"
+      destination: "*"
+      access: Allow
+      direction: Inbound
+
+    - name: SSH-Forge
+      priority: 340
+      port: "22"
+      protocol: Tcp
+      source: "{forge_ips}"
+      destination: "*"
+      access: Allow
+      direction: Inbound
+
+# Azure Monitor alerts configuration
+alerts:
+  enabled_by_default: true
+  rules:
+    - name: Percentage CPU
+      metric: Percentage CPU
+      operator: GreaterThan
+      threshold: 90
+      aggregation: Average
+
+    - name: Available Memory Bytes
+      metric: Available Memory Bytes
+      operator: LessThan
+      threshold: 524288000
+      aggregation: Average
+
+    - name: OS Disk IOPS Consumed Percentage
+      metric: OS Disk IOPS Consumed Percentage
+      operator: GreaterThan
+      threshold: 95
+      aggregation: Average
+
+    - name: VM Availability
+      metric: VmAvailabilityMetric
+      operator: LessThan
+      threshold: 1
+      aggregation: Average
+
+    - name: Network In Total
+      metric: Network In Total
+      operator: GreaterThan
+      threshold: 500000000000
+      aggregation: Total
+
+    - name: Network Out Total
+      metric: Network Out Total
+      operator: GreaterThan
+      threshold: 200000000000
+      aggregation: Total
+
+# Default values
+defaults:
+  admin_username: svcops
+  managed_by: Forge
+  # v3: CAF names vm-{workload}-{env}-{nnn}; v1/v2: {env}-{role}-{region}-{scope}-{id}
+  infra_standard_version: v3
+  vnet_address_space: 10.0.0.0/16
+  subnet_prefix: 10.0.0.0/24
+  # Dual-stack: each VNet also gets an IPv6 /48 and the subnet uses its first /64.
+  # "auto" picks a random RFC 4193 unique local /48 (fdxx:xxxx:xxxx::/48) per VNet,
+  # so peered VNets don't overlap. Or set a fixed /48, e.g. fd12:3456:789a::/48.
+  vnet_address_space_ipv6: auto
+  github_org: Tech-for-Service
+
+# Security settings (applied to all VMs)
+security:
+  security_type: TrustedLaunch
+  secure_boot: true
+  vtpm: true
+  encryption_at_host: true
+  disable_password_auth: true
+  public_ip_sku: Standard
+  public_ip_allocation: Static
+
+# OS patching configuration
+patching:
+  # Azure Update Manager: assess only. patch_mode stays ImageDefault on purpose -
+  # AutomaticByPlatform installs only Ubuntu-archive security/critical updates
+  # (not Forge's PHP/nginx/Redis/Node PPAs) and reboots on Azure's schedule,
+  # bypassing reboot_policy. Installing is done on the VM instead:
+  #   - Ubuntu unattended-upgrades: daily security updates (enabled by setup.sh)
+  #   - TFS weekly upgrade job: every package from every repo, configs kept
+  periodic_assessment: AutomaticByPlatform
+  patch_mode: ImageDefault
+
+  # Weekly full upgrade (written to /etc/cron.d by setup.sh). Cron syntax, VM time (UTC).
+  # Default Sunday 03:30, before the weekly verify job (cron.weekly, Sunday ~06:47).
+  weekly_upgrade: true
+  upgrade_schedule: "30 3 * * 0"
+
+  # What happens when an upgrade needs a reboot:
+  #   flag - nothing automatic; verify.sh WARNs, then FAILs (and notifies) once
+  #          a reboot has been pending longer than reboot_max_days
+  #   auto - reboot 2 minutes after the weekly upgrade, inside the upgrade window
+  # Environments can override with their own reboot_policy.
+  reboot_policy: flag
+  reboot_max_days: 7
+
+# Redis hardening applied by setup.sh (when Redis is installed)
+redis:
+  # Bind to loopback (cache-role servers also bind their private IP) + protected-mode
+  harden: true
+  # Generate a password when none is set. setup.sh asks first, because every site
+  # using Redis then needs REDIS_PASSWORD in its .env. Stored root-only in
+  # /etc/tfs/hardening/redis-password.
+  require_password: true
+
+# Failure notifications from the VMs
+notifications:
+  # verify.sh POSTs JSON here when any check FAILs, and the weekly upgrade job
+  # does when an upgrade fails. Payload has a "text" field, so Slack incoming
+  # webhooks work directly; Teams/Power Automate flows can forward to email.
+  # Must be https://. Stored in config.env on the VM (root-only).
+  webhook_url: ""
+
+# Compliance reports uploaded by verify.sh
+reports:
+  # After each upload, verify.sh deletes all but this server's newest N reports
+  # (90 = about 21 months of weekly runs). Reports older than 5 years are also
+  # removed by the storage lifecycle policy, e.g. those of deleted servers.
+  compliance_keep: 90
+
+# Azure resource tags
+tags:
+  infra_standard_tag: InfraStandard
+  environment_tag: Environment
+  scope_tag: Scope
+  managed_by_tag: ManagedBy

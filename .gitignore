@@ -1,0 +1,46 @@
+# User-specific configuration
+config.json
+config/settings.yaml
+
+# SKU refresh state (remembers last-selected regions)
+data/.skus-refresh-state.json
+
+# SSH keys
+ssh/
+*.pem
+*.pub
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+
+# Test output
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Logs
+*.log
+logs/*
+!logs/.gitkeep
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Claude Code (personal settings; .claude/agents is shared)
+.claude/settings.local.json
+
+# Backup files
+*.bak
+*.backup
+
+# Azure CLI
+.azure/

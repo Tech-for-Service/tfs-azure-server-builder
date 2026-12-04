@@ -1,0 +1,5 @@
+# Test dependencies (the builder's own packages are needed to import tfs_builder)
+-r requirements.txt
+
+pytest>=8.0,<10.0
+pytest-cov>=5.0,<8.0

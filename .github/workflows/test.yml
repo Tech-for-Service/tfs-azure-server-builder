@@ -1,0 +1,124 @@
+name: Tests
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Python tests (${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Oldest supported and newest stable
+        python-version: [ '3.11', '3.x' ]
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ matrix.python-version }}
+        cache: pip
+        cache-dependency-path: |
+          requirements.txt
+          requirements-dev.txt
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements-dev.txt
+
+    # VMs refuse scripts whose SHA256 doesn't match the builder's pinned value,
+    # so stale checksums would break every new build. Fails with the fix command.
+    - name: Verify pinned script checksums
+      run: python tools/update-checksums.py --check
+
+    - name: Run tests
+      run: pytest -v --tb=short --cov=tfs_builder --cov-report=term-missing --cov-report=html
+
+    - name: Upload coverage report
+      uses: actions/upload-artifact@v4
+      if: always() && matrix.python-version == '3.x'
+      with:
+        name: coverage-report
+        path: htmlcov/
+
+  shellcheck:
+    name: Shellcheck
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Run shellcheck on scripts
+      run: |
+        shellcheck --version
+        shellcheck scripts/*.sh
+
+  verify-smoke:
+    name: verify.sh smoke test
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Check bash syntax
+      run: |
+        bash -n scripts/setup.sh
+        bash -n scripts/verify.sh
+
+    # Runs verify.sh on a plain Ubuntu runner (not hardened, no Azure CLI), so many
+    # checks FAIL by design. What this catches: the script crashing before it
+    # finishes, or not writing its report.
+    - name: Run verify.sh against a mock config
+      run: |
+        sudo mkdir -p /etc/tfs/hardening /var/log/hardening-reports
+        sudo tee /etc/tfs/hardening/config.env > /dev/null <<'EOF'
+        TFS_SERVER_NAME="vm-ci-dev-001"
+        TFS_SUBSCRIPTION_ID="00000000-0000-0000-0000-000000000000"
+        TFS_STORAGE_ACCOUNT=""
+        TFS_HARDENING_CONTAINER="tfs-hardening-reports"
+        TFS_COMPLIANCE_CONTAINER="tfs-compliance-reports"
+        TFS_COMPLIANCE_KEEP="90"
+        EOF
+        sudo install -m 0750 scripts/setup.sh scripts/verify.sh /etc/tfs/hardening/
+
+        set +e
+        sudo /etc/tfs/hardening/verify.sh > verify-output.txt 2>&1
+        rc=$?
+        set -e
+        tail -40 verify-output.txt
+
+        report=$(ls /var/log/hardening-reports/compliance-*.md 2>/dev/null | head -1)
+        if [[ -z "$report" ]]; then
+          echo "::error::verify.sh (exit $rc) did not write a compliance report"
+          exit 1
+        fi
+        if ! sudo grep -q "Compliance Score" "$report"; then
+          echo "::error::Report is incomplete - verify.sh stopped before the summary (exit $rc)"
+          exit 1
+        fi
+        echo "Report written: $report (verify.sh exit $rc)"
+
+    - name: Upload compliance report
+      uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: smoke-compliance-report
+        path: /var/log/hardening-reports/
